@@ -71,7 +71,18 @@ function serve() {
   if (!existsSync(dbPath)) throw new Error("Database not installed; run --migrate first");
   const db = openDB();
   verifyDB(db);
+  const internalToken = process.env.OCS_INTERNAL_TOKEN;
+  let stopping = false;
   const app = new Elysia()
+    .onRequest(({ request }) => {
+      if (internalToken && request.headers.get("x-ocs-internal-token") !== internalToken)
+        return new Response("Forbidden", { status: 403 });
+    })
+    .post("/_ocs_internal/shutdown", ({ set }) => {
+      if (!internalToken) { set.status = 404; return { error: "Not found" }; }
+      setTimeout(() => { void shutdown(); }, 50);
+      return { ok: true };
+    })
     .get("/api/health", () => ({ ok: true, version: release.version, schema: currentSchema(db) }))
     .get("/api/dashboard", () => ({
       version: release.version,
@@ -133,12 +144,25 @@ function serve() {
   app.listen({ hostname: "127.0.0.1", port });
   console.log("OCS v" + release.version + " on http://127.0.0.1:" + port);
   const shutdown = async () => {
-    await app.stop();
-    db.close();
-    process.exit(0);
+    if (stopping) return;
+    stopping = true;
+    try {
+      await app.stop();
+      db.close();
+      process.exit(0);
+    } catch (error) {
+      console.error("Shutdown failed", error);
+      process.exit(1);
+    }
   };
   process.on("SIGINT", shutdown);
   process.on("SIGTERM", shutdown);
+  // The launcher owns this child process and keeps its stdin pipe open.
+  // An unexpected parent exit closes the pipe and requests shutdown.
+  if (internalToken) {
+    process.stdin.on("end", shutdown);
+    process.stdin.resume();
+  }
 }
 try {
   if (isPackaged && !databaseArg) throw new Error("Provide an absolute database path");
