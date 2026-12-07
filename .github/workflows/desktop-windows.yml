@@ -1,0 +1,44 @@
+name: Desktop Windows validation
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'src-tauri/**'
+      - 'frontend/**'
+      - 'backend/**'
+      - 'scripts/**'
+      - 'tests/**'
+      - 'package.json'
+      - 'bun.lock'
+      - '.github/workflows/desktop-windows.yml'
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.4'
+      - uses: dtolnay/rust-toolchain@stable
+      - run: bun install --frozen-lockfile
+      - run: npm.cmd --prefix frontend ci
+      - run: bun install --cwd backend --frozen-lockfile
+      - run: bun run build
+      - run: bun run typecheck
+      - run: bun run test
+      - run: bun run build:desktop
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ocs-windows-development-installer
+          path: src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 7
+# This workflow uploads development build artifacts only. It cannot publish a
+# release and does not expose signing credentials to pull requests. Signed release
+# automation remains blocked until installer/update/recovery acceptance passes.

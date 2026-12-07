@@ -1,0 +1,24 @@
+{
+  "name": "one-click-school",
+  "version": "1.0.0",
+  "private": true,
+  "description": "One Click School (OCS) offline-first desktop application powered by Tauri v2, React, ElysiaJS, and SQLite",
+  "scripts": {
+    "dev": "bun run scripts/dev.ts",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "dev:backend": "bun --cwd backend run dev",
+    "build:frontend": "bun run scripts/build-frontend.ts",
+    "build:sidecar": "bun run scripts/build-sidecar.ts",
+    "build": "bun run build:frontend && bun run build:sidecar",
+    "build:desktop": "bun run scripts/build-desktop.ts",
+    "build:release": "bun run scripts/build-release.ts",
+    "build:update-demo": "bun run scripts/build-update-demo.ts",
+    "package:offline": "bun run scripts/package-offline.ts",
+    "typecheck": "bun run scripts/typecheck.ts",
+    "test": "bun run scripts/test.ts",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.5.0"
+  }
+}

@@ -32,7 +32,7 @@ func required(values ...string) error {
 }
 func run(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: ocs-updater <keygen|pack|inspect|install|status|recover> [flags]")
+		return errors.New("usage: ocs-updater <keygen|pack|publish-catalog|inspect|install|status|recover> [flags]")
 	}
 	fs := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	switch args[0] {
@@ -70,6 +70,19 @@ func run(args []string) error {
 		}
 		fmt.Println("Created signed package:", *out)
 		return nil
+	case "publish-catalog":
+		packagePath := fs.String("package", "", "signed package .ocs")
+		private := fs.String("private-key", "", "release signing key")
+		public := fs.String("public-key", "", "trusted release public key")
+		out := fs.String("out", "", "Central publish directory")
+		changelog := fs.String("changelog", "", "release notes")
+		if e := fs.Parse(args[1:]); e != nil {
+			return e
+		}
+		if e := required(*packagePath, *private, *public, *out); e != nil {
+			return e
+		}
+		return publishCatalog(*packagePath, *private, *public, *out, *changelog)
 	case "inspect":
 		packagePath := fs.String("package", "", "package .ocs")
 		key := fs.String("public-key", "", "trusted release public key")

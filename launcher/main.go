@@ -32,6 +32,7 @@ import (
 var updatePage string
 
 type release struct {
+	Sequence   int    `json:"release_sequence"`
 	Version    string `json:"version"`
 	Schema     int    `json:"schema_version"`
 	Entrypoint string `json:"entrypoint"`
@@ -42,19 +43,21 @@ type inspection struct {
 	Signature bool   `json:"signature_valid"`
 	Checksums bool   `json:"checksums_valid"`
 	Manifest  struct {
-		Version string `json:"version"`
-		Schema  int    `json:"target_schema_version"`
+		Sequence int    `json:"release_sequence"`
+		Version  string `json:"version"`
+		Schema   int    `json:"target_schema_version"`
 	} `json:"manifest"`
 }
 type view struct {
-	Phase     string      `json:"phase"`
-	Message   string      `json:"message"`
-	Busy      bool        `json:"busy"`
-	Ready     bool        `json:"ready"`
-	Installed *release    `json:"installed"`
-	Candidate *inspection `json:"candidate"`
-	Filename  string      `json:"filename"`
-	Output    string      `json:"output"`
+	Latest    *onlineRelease `json:"latest,omitempty"`
+	Phase     string         `json:"phase"`
+	Message   string         `json:"message"`
+	Busy      bool           `json:"busy"`
+	Ready     bool           `json:"ready"`
+	Installed *release       `json:"installed"`
+	Candidate *inspection    `json:"candidate"`
+	Filename  string         `json:"filename"`
+	Output    string         `json:"output"`
 }
 type child struct {
 	cmd     *exec.Cmd
@@ -65,6 +68,7 @@ type child struct {
 	token   string
 }
 type launcher struct {
+	onlineBase                              string
 	root, bundle, updater, key, token, host string
 	mu                                      sync.Mutex
 	state                                   view
@@ -401,7 +405,7 @@ func (l *launcher) proxy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	l.mu.Lock()
-	busy := l.state.Busy && l.state.Phase != "inspecting"
+	busy := l.state.Busy && l.state.Phase != "inspecting" && l.state.Phase != "checking" && l.state.Phase != "downloading"
 	ready := l.state.Ready
 	l.mu.Unlock()
 	if busy || !ready {
@@ -465,6 +469,12 @@ func (l *launcher) handler(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		switch r.URL.Path {
+		case "/system/update/check":
+			l.checkOnline(w, r)
+			return
+		case "/system/update/online-install":
+			l.onlineInstall(w, r)
+			return
 		case "/system/update/import":
 			l.importPackage(w, r)
 			return

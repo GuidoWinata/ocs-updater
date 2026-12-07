@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
 import type { Route } from "./+types/home";
+import { apiRequest as request } from "../desktop";
 
 const buildVersion = import.meta.env.VITE_OCS_VERSION ?? "1.1.0";
 const buildSchema = Number(import.meta.env.VITE_OCS_SCHEMA ?? "2");
@@ -14,11 +16,6 @@ type Dashboard = {
 };
 
 export function meta({}: Route.MetaArgs) { return [{ title: "OCS Demo v" + buildVersion }]; }
-async function request<T>(path: string, data?: object): Promise<T> {
-  const response = await fetch(path, data ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) } : undefined);
-  if (!response.ok) throw new Error("Request gagal (" + response.status + ")");
-  return response.json();
-}
 
 export default function Home() {
   const [data, setData] = useState<Dashboard>();
@@ -49,7 +46,7 @@ export default function Home() {
     ...(hasNewFeatures ? [["Absensi", data?.attendance?.length], ["Progress belajar", data?.progress?.length]] : []),
   ] as const;
   return <div className={"app " + (hasNewFeatures ? "v2" : "v1")}>
-    <header className="topbar"><div className="brand"><span className="logo">OCS</span><div><b>One Click School</b><small>Offline Update PoC</small></div></div><div style={{display:"flex",alignItems:"center",gap:"14px"}}><a href="/system/update" style={{color:"inherit",fontWeight:600,textDecoration:"underline"}}>System Update</a><span className="version">v{buildVersion}</span></div></header>
+    <header className="topbar"><div className="brand"><span className="logo">OCS</span><div><b>One Click School</b><small>Offline Update PoC</small></div></div><div style={{display:"flex",alignItems:"center",gap:"14px"}}><Link to="/system/update" style={{color:"inherit",fontWeight:600,textDecoration:"underline"}}>System Update</Link><span className="version">v{buildVersion}</span></div></header>
     <main className="shell">
       <section className="hero"><div><p className="eyebrow">LOCAL NODE · DEMO</p><h1>Dashboard {hasNewFeatures ? "Pembelajaran" : "Sekolah"}</h1><p>Frontend React dan API Elysia dengan database SQLite lokal.</p></div><div className="schema"><small>Schema SQLite</small><strong>{data?.schema ?? "—"}</strong><span>{data?.tables.length ?? "—"} tabel</span></div></section>
       {hasNewFeatures && <div className="notice"><strong>Baru di v1.1.0</strong> · Absensi dan progress belajar tersedia. Data sebelumnya tetap tersimpan.</div>}

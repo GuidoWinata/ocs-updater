@@ -1,0 +1,17 @@
+/node_modules/
+/src-tauri/target/
+/src-tauri/gen/
+/src-tauri/binaries/
+/src-tauri/resources/migrations/
+/dist/
+*.key
+!public.key
+/src-tauri/icons/*
+!/src-tauri/icons/ocs.svg
+!/src-tauri/icons/icon.ico
+
+# Local environment and runtime databases
+.env
+.env.*
+!.env.example
+*.sqlite*
