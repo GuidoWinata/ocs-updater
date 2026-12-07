@@ -5,9 +5,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEFAULT_RELEASE_ENDPOINT, releaseEndpoint, releaseVersion, stageRelease, verifyReleaseArtifact } from "../scripts/release-artifacts";
 import { demoReleaseArgs, demoReleaseEnvironment } from "../scripts/build-release-demo";
+import { assertBundleMode, payloadManifestDigest, releaseArgs, releaseKinds, stageReleaseSet, variantConfig, type ReleaseKind } from "../scripts/release-variants";
 
-function fixture(payload: Buffer, version = "2.0.0") {
-  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+function fixture(payload: Buffer, version = "2.0.0", keyPair = generateKeyPairSync("ed25519")) {
+  const { privateKey, publicKey } = keyPair;
   const keyId = Buffer.from("0102030405060708", "hex");
   const publicBytes = publicKey.export({ format: "der", type: "spki" }).subarray(-32);
   const publicBlob = Buffer.concat([Buffer.from("Ed"), keyId, publicBytes]);
@@ -94,8 +95,8 @@ test("tampering with trusted comment or using another key cannot validate a rele
 });
 
 test("hosted demo requires an explicit valid release version and supports check-only", () => {
-  expect(demoReleaseArgs(["--version", "1.0.4"])).toEqual({ version: "1.0.4", checkOnly: false });
-  expect(demoReleaseArgs(["--version", "1.0.4", "--check"])).toEqual({ version: "1.0.4", checkOnly: true });
+  expect(demoReleaseArgs(["--version", "1.0.4"])).toEqual({ version: "1.0.4", kind: "both", checkOnly: false });
+  expect(demoReleaseArgs(["--version", "1.0.4", "--check"])).toEqual({ version: "1.0.4", kind: "both", checkOnly: true });
   for (const args of [[], ["1.0.4"], ["--version", "../1.0.4"], ["--version", "1.0.4", "--unknown"]]) {
     expect(() => demoReleaseArgs(args)).toThrow();
   }
@@ -127,5 +128,110 @@ test("hosted demo loads the existing key files and pins the HTTPS endpoint witho
     await expect(demoReleaseEnvironment(localAppData)).rejects.toThrow("Demo public key format is invalid");
   } finally {
     await rm(localAppData, { recursive: true, force: true });
+  }
+});
+
+test("release selections default to both and configure only packaging differences", () => {
+  expect(releaseArgs(["--version", "1.0.6"])).toEqual({ version: "1.0.6", kind: "both", checkOnly: false });
+  expect(releaseArgs(["--kind", "light", "--version", "1.0.6"])).toEqual({ version: "1.0.6", kind: "light", checkOnly: false });
+  expect(demoReleaseArgs(["--kind", "full", "--version", "1.0.6", "--check"])).toEqual({ version: "1.0.6", kind: "full", checkOnly: true });
+  expect(releaseKinds("both")).toEqual(["light", "full"]);
+  expect(releaseKinds("light")).toEqual(["light"]);
+  expect(variantConfig("full").bundle.windows).toEqual({
+    webviewInstallMode: { type: "offlineInstaller", silent: true },
+    nsis: { installerHooks: "nsis/hooks.nsh" },
+  });
+  expect(variantConfig("light").bundle.windows).toEqual({
+    webviewInstallMode: { type: "skip", silent: null },
+    nsis: { installerHooks: "nsis/hooks-light.nsh" },
+  });
+  for (const args of [
+    ["--version", "1.0.6", "--kind", "../full"],
+    ["--version", "1.0.6", "--kind", "light", "--kind", "full"],
+    ["--version", "1.0.6", "--version", "1.0.7"],
+    ["--version", "1.0.6", "--check"],
+    ["--kind", "light"],
+  ]) {
+    expect(() => releaseArgs(args)).toThrow();
+  }
+});
+
+const payloadFixture = () => [
+  { path: "OCS.exe", bytes: 100, sha256: "A".repeat(64) },
+  { path: "ocs-backend.exe", bytes: 200, sha256: "B".repeat(64) },
+  { path: "migrations/0001.sql", bytes: 10, sha256: "C".repeat(64) },
+];
+
+test("packaging checks detect mismatched application payloads and accidental WebView2 inclusion", () => {
+  const payload = payloadFixture();
+  expect(payloadManifestDigest(payload)).toBe(payloadManifestDigest([...payload].reverse()));
+  expect(payloadManifestDigest(payload)).not.toBe(payloadManifestDigest([
+    { ...payload[0], bytes: 101 }, ...payload.slice(1),
+  ]));
+  expect(() => payloadManifestDigest([...payload, payload[0]])).toThrow();
+  expect(() => payloadManifestDigest([{ ...payload[0], path: "../OCS.exe" }, ...payload.slice(1)])).toThrow();
+  const light = '!include "C:\\repo\\nsis\\hooks-light.nsh"\n!define INSTALLWEBVIEW2MODE ""\n!define WEBVIEW2INSTALLERPATH ""\n';
+  const full = '!include "C:\\repo\\nsis\\hooks.nsh"\n!define INSTALLWEBVIEW2MODE "offlineInstaller"\n!define WEBVIEW2INSTALLERPATH "C:\\runtime.exe"\n';
+  expect(() => assertBundleMode(light, "light")).not.toThrow();
+  expect(() => assertBundleMode(full, "full")).not.toThrow();
+  expect(() => assertBundleMode(full, "light")).toThrow();
+  expect(() => assertBundleMode(light.replace('INSTALLWEBVIEW2MODE ""', 'INSTALLWEBVIEW2MODE "downloadBootstrapper"'), "light")).toThrow();
+});
+
+test("a release set verifies and stages both immutable installers with distinct signatures", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "ocs-dual-release-"));
+  try {
+    const keyPair = generateKeyPairSync("ed25519");
+    const artifacts = {
+      light: Buffer.from("MZ light test fixture"),
+      full: Buffer.from("MZ full test fixture with pretend runtime contents"),
+    };
+    const version = "2.0.0";
+    const publicKey = fixture(artifacts.light, version, keyPair).key;
+    const output = join(directory, version);
+    const bundle = async (kind: ReleaseKind) => {
+      const installer = join(directory, kind + ".exe");
+      const signature = installer + ".sig";
+      await writeFile(installer, artifacts[kind]);
+      await writeFile(signature, fixture(artifacts[kind], version, keyPair).signature);
+      return { installer, signature, payload: payloadFixture() };
+    };
+    await stageReleaseSet({ output, version, kind: "both", publicKey, bundle });
+    const set = JSON.parse(await readFile(join(output, "release-set.json"), "utf8"));
+    expect(set.central_upload).toBe("light");
+    expect(set.artifacts.light.size).toBe(artifacts.light.length);
+    expect(set.artifacts.full.size).toBe(artifacts.full.length);
+    for (const kind of ["full", "light"] as const) {
+      const file = join(output, kind, "setup.exe");
+      const signature = await readFile(file + ".sig", "utf8");
+      expect(await readFile(file)).toEqual(artifacts[kind]);
+      expect((await verifyReleaseArtifact(file, signature, publicKey, version)).bytes).toBe(artifacts[kind].length);
+      const metadata = JSON.parse(await readFile(join(output, kind, "release.json"), "utf8"));
+      expect(metadata.kind).toBe(kind);
+    }
+    await expect(verifyReleaseArtifact(join(output, "full", "setup.exe"),
+      await readFile(join(output, "light", "setup.exe.sig"), "utf8"), publicKey, version)).rejects.toThrow();
+    await expect(stageReleaseSet({ output, version, kind: "both", publicKey, bundle })).rejects.toThrow("already exists");
+
+    const incomplete = join(directory, "incomplete");
+    await expect(stageReleaseSet({
+      output: incomplete, version, kind: "both", publicKey,
+      bundle: async kind => {
+        const result = await bundle(kind);
+        if (kind === "full") result.payload[0].bytes++;
+        return result;
+      },
+    })).rejects.toThrow("same application payload");
+    await expect(readFile(join(incomplete, "release-set.json"))).rejects.toThrow();
+
+    const lightOnly = join(directory, "light-only");
+    await stageReleaseSet({ output: lightOnly, version, kind: "light", publicKey, bundle });
+    expect(JSON.parse(await readFile(join(lightOnly, "release-set.json"), "utf8")).central_upload).toBe("light");
+    await expect(readFile(join(lightOnly, "full", "setup.exe"))).rejects.toThrow();
+    const fullOnly = join(directory, "full-only");
+    await stageReleaseSet({ output: fullOnly, version, kind: "full", publicKey, bundle });
+    expect(JSON.parse(await readFile(join(fullOnly, "release-set.json"), "utf8")).central_upload).toBeNull();
+  } finally {
+    await rm(directory, { recursive: true, force: true });
   }
 });

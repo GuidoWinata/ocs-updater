@@ -1,7 +1,9 @@
 param(
     [Parameter(Mandatory)][ValidateSet('Preinstall','Postinstall','Uninstall')][string]$Mode,
     [Parameter(Mandatory)][string]$InstallDir,
-    [string]$Manifest
+    [string]$Manifest,
+    [switch]$RequireWebView2,
+    [switch]$Lightweight
 )
 $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath($InstallDir)
@@ -54,10 +56,29 @@ function EnsureUnlocked([string[]]$Names) {
         }
     }
 }
+function Assert-WebView2 {
+    $runtimeKey = 'SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+    foreach ($hive in @([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryHive]::CurrentUser)) {
+        foreach ($view in @([Microsoft.Win32.RegistryView]::Registry32, [Microsoft.Win32.RegistryView]::Registry64)) {
+            $base = [Microsoft.Win32.RegistryKey]::OpenBaseKey($hive, $view)
+            try {
+                $key = $base.OpenSubKey($runtimeKey)
+                if ($null -eq $key) { continue }
+                try {
+                    $version = $null
+                    if ([version]::TryParse([string]$key.GetValue('pv'), [ref]$version) -and $version.Major -gt 0) { return }
+                } finally { $key.Dispose() }
+            } finally { $base.Dispose() }
+        }
+    }
+    throw 'WebView2 Runtime belum tersedia. Gunakan Full Installer OCS atau pulihkan WebView2 terlebih dahulu. Tidak ada file aplikasi yang diubah.'
+}
 try {
     if ($Mode -eq 'Uninstall') {
         EnsureStopped $true
-        EnsureUnlocked @('OCS.exe','ocs-backend.exe','uninstall.exe')
+        # The NSIS uninstaller itself can be the process holding uninstall.exe.
+        # Check the application payload, not the running uninstaller image.
+        EnsureUnlocked @('OCS.exe','ocs-backend.exe')
         Log 'Uninstall preflight passed'
         exit 0
     }
@@ -65,6 +86,14 @@ try {
     if ($expected.Count -lt 3 -or !($expected.path -contains 'OCS.exe') -or !($expected.path -contains 'ocs-backend.exe')) { throw 'Installer manifest incomplete.' }
     foreach($item in $expected) { [void](RelativeFile $item.path); if($item.sha256 -notmatch '^[a-fA-F0-9]{64}$'){throw 'Invalid installer checksum.'} }
     if ($Mode -eq 'Preinstall') {
+        if ($RequireWebView2 -or $Lightweight) { Assert-WebView2 }
+        if ($Lightweight) {
+            foreach ($name in @('OCS.exe','ocs-backend.exe','uninstall.exe')) {
+                if (!(Test-Path -LiteralPath (RelativeFile $name) -PathType Leaf)) {
+                    throw 'Paket Lightweight memerlukan instalasi OCS yang lengkap. Gunakan Full Installer untuk instalasi awal atau perbaikan.'
+                }
+            }
+        }
         EnsureStopped $true
         New-Item -ItemType Directory -Path $root -Force | Out-Null
         $names = @($expected | ForEach-Object path) + @('uninstall.exe')

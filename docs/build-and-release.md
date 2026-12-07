@@ -14,7 +14,7 @@ bun install --cwd backend
 bun run dev
 ```
 
-Jaga versi Bun konsisten antar-build dan uji pada hardware sekolah yang menjadi target. Installer NSIS menyertakan WebView2 offline; ukurannya lebih besar karena runtime tersebut.
+Jaga versi Bun konsisten antar-build dan uji pada hardware sekolah yang menjadi target. Full Installer NSIS menyertakan WebView2 offline; Lightweight Installer tidak menyertakan runtime, sehingga hanya dipakai untuk memperbarui instalasi OCS yang lengkap.
 
 ## Build rilis untuk upload
 
@@ -37,20 +37,38 @@ Endpoint default untuk `build:release` adalah `https://ocs-admin.eskalaber.com/a
 
 `OCS_OFFLINE_PUBLIC_KEY` bersifat opsional untuk fitur inspeksi paket `.ocs` lama. Jika fitur itu dipakai, isi dengan public key Ed25519 hex yang sesuai sebelum build; key tersebut tetap dikompilasi ke aplikasi. Build installer Tauri `.exe` + `.sig` tidak memerlukan key format lama ini.
 
-`build:release` memvalidasi konfigurasi, membangun frontend/backend, menjalankan typecheck dan tests, membangun NSIS, lalu memverifikasi signature pada salinan artifact. Signature mencakup installer dan versi rilis. Tahap terakhir memindahkan direktori staging menjadi rilis final. HTTPS wajib pada build produksi. URL tidak boleh berisi credential, query parameter, atau fragment.
+`build:release` memvalidasi konfigurasi, membangun frontend/backend, menjalankan typecheck dan tests, mengompilasi native satu kali, lalu membuat Full dan Lightweight NSIS dari payload aplikasi yang sama dan memverifikasi masing-masing signature. Signature mencakup installer dan versi rilis. Tahap terakhir memindahkan direktori staging menjadi rilis final. HTTPS wajib pada build produksi. URL tidak boleh berisi credential, query parameter, atau fragment.
 
-Output yang siap diunggah:
+Output release baru (default kedua installer):
 
 ```text
-D:\ocs-updater\dist\releases\1.0.3\setup.exe
-D:\ocs-updater\dist\releases\1.0.3\setup.exe.sig
-D:\ocs-updater\dist\releases\1.0.3\setup.exe.sha256
-D:\ocs-updater\dist\releases\1.0.3\release.json
+dist/releases/1.0.6/
+  full/setup.exe
+  full/setup.exe.sig
+  full/setup.exe.sha256
+  full/release.json
+  light/setup.exe
+  light/setup.exe.sig
+  light/setup.exe.sha256
+  light/release.json
+  release-set.json
 ```
 
-`setup.exe` dan `setup.exe.sig` adalah pasangan wajib untuk upload di OCS Admin. Checksum dan `release.json` disediakan untuk audit lokal; metadata API dibentuk oleh Central. Skrip build tidak melakukan upload atau publish otomatis.
+**Full** dipakai untuk instalasi pertama dan pemulihan, termasuk WebView2 Offline Runtime. **Light** adalah satu-satunya pasangan yang diunggah ke OCS Admin untuk update rutin; tidak menyertakan atau mengunduh WebView2. Masing-masing installer tetap membawa frontend, native Tauri, backend Bun dan migration SQLite; ini bukan differential update. Signature setiap installer berbeda dan tidak boleh ditukar. `release-set.json` berisi ukuran/hash setiap artifact dan digest manifest payload aplikasi yang sama. Skrip build tidak melakukan upload atau publish otomatis.
 
-Artifact mentah Tauri tetap ada di `src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/`. Konfigurasi build yang berisi public key dan endpoint ada di `dist/release-build/<version>/tauri.release.json`. Private key tidak ditulis ke konfigurasi tersebut.
+Paket light memerlukan instalasi OCS lengkap dan WebView2 yang terdaftar dengan versi valid. Tauri updater menjalankannya dalam mode /UPDATE. Untuk upgrade manual, tutup OCS secara normal, buat backup database, lalu gunakan `light/setup.exe /UPDATE /P`. Jangan melakukan uninstall lebih dulu. Jika runtime hilang, gunakan Full Installer untuk pemulihan runtime/instalasi atau installer WebView2 offline resmi sebelum melanjutkan. Guard memeriksa WebView2 sebelum menimpa executable aplikasi. Versi minimum khusus WebView2 belum ditetapkan; uji kompatibilitas runtime pada PC sekolah.
+
+Pilih jenis build ketika memulai rilis:
+
+```powershell
+bun run build:release --version 1.0.6
+bun run build:release:full --version 1.0.7
+bun run build:release:light --version 1.0.8
+```
+
+Contoh pertama menghasilkan kedua installer; contoh kedua atau ketiga menghasilkan satu jenis saja pada versi baru. Gunakan mode default `both` bila membutuhkan keduanya untuk satu versi. Direktori versi final bersifat immutable; tidak dapat menambahkan varian lain atau menimpa versi yang sudah selesai. Rilis sebelum pemisahan tetap di struktur lama.
+
+Artifact mentah Tauri di `src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/` dipakai ulang untuk setiap jenis bundle; jangan unggah dari direktori scratch tersebut. Gunakan hasil immutable di `dist/releases/<version>/`. Konfigurasi umum ada di `dist/release-build/<version>/tauri.release.json`; konfigurasi bundle masing-masing ada di `tauri.full.json` dan `tauri.light.json`. Private key tidak ditulis ke konfigurasi tersebut.
 
 Build rilis memakai lock `dist/releases/.build-lock` untuk mencegah dua proses build saling menimpa file kerja. Jika komputer mati saat build, pastikan tidak ada build aktif sebelum menghapus lock yang tertinggal. Rilis final yang sudah ada tetap tidak ditimpa.
 
@@ -74,7 +92,7 @@ Untuk memeriksa konfigurasi sebelum compile:
 bun run build:release:demo --version 1.0.4 --check
 ```
 
-Mode check hanya memeriksa file key tersedia, format public key, versi dan tujuan output yang belum digunakan; bukan pengujian signing atau compile installer. Build sebenarnya tetap memakai pipeline `build:release` lengkap, termasuk signing dan verifikasi artifact. Hasil ada di `dist/releases/1.0.4/`. Upload `setup.exe` dan `setup.exe.sig` secara manual. Gunakan versi baru pada setiap rilis.
+Mode check hanya memeriksa file key tersedia, format public key, versi dan tujuan output yang belum digunakan; bukan pengujian signing atau compile installer. Build sebenarnya tetap memakai pipeline `build:release` lengkap, termasuk signing dan verifikasi artifact. Hasil rilis baru ada pada `dist/releases/<version>/full/` dan `light/`. Upload hanya `light/setup.exe` dan `light/setup.exe.sig` secara manual. Untuk hanya satu jenis gunakan `bun run build:release:demo:full --version <versi-baru>` atau `bun run build:release:demo:light --version <versi-baru>`. Opsi `--check` juga berlaku pada kedua command tersebut. Gunakan versi baru pada setiap rilis.
 
 Untuk production, tetap gunakan `build:release` dengan pasangan key production yang dikonfigurasi secara terpisah.
 
@@ -83,7 +101,7 @@ Untuk production, tetap gunakan `build:release` dengan pasangan key production y
 
 1. Buka pengelolaan rilis di OCS Admin dan masuk sebagai pengelola.
 2. Isi versi yang persis sama dengan hasil build dan catatan perubahan.
-3. Upload `setup.exe` bersama `setup.exe.sig` dari direktori versi yang sama.
+3. Upload `light/setup.exe` bersama `light/setup.exe.sig` dari direktori versi yang sama. Jangan upload pasangan full untuk pembaruan rutin.
 4. Periksa rilis draft dan URL download yang ditampilkan.
 5. Publish saat pasangan artifact dan versi sudah benar. Hanya rilis yang dipublikasikan diberikan oleh API update.
 

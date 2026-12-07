@@ -2,15 +2,14 @@ import { constants } from "node:fs";
 import { access, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { root, run } from "./common";
-import { assertReleaseAvailable, DEFAULT_RELEASE_ENDPOINT, releaseEndpoint, releaseVersion } from "./release-artifacts";
+import { assertReleaseAvailable, DEFAULT_RELEASE_ENDPOINT, releaseEndpoint } from "./release-artifacts";
 
-const usage = "Usage: bun run build:release:demo --version x.y.z [--check]";
+import { releaseArgs, releaseKinds } from "./release-variants";
 
-export function demoReleaseArgs(args: string[]): { version: string; checkOnly: boolean } {
-  if (args[0] !== "--version" || (args.length !== 2 && !(args.length === 3 && args[2] === "--check"))) {
-    throw new Error(usage);
-  }
-  return { version: releaseVersion(args[1]), checkOnly: args[2] === "--check" };
+const usage = "Usage: bun run build:release:demo --version x.y.z [--kind full|light|both] [--check]";
+
+export function demoReleaseArgs(args: string[]) {
+  return releaseArgs(args, { allowCheck: true });
 }
 
 export async function demoReleaseEnvironment(localAppData: string, password = ""): Promise<Record<string, string>> {
@@ -64,7 +63,7 @@ if (import.meta.main) {
     if (process.platform !== "win32" || process.arch !== "x64") {
       throw new Error("The hosted desktop demo release requires native Windows x64.");
     }
-    const { version, checkOnly } = demoReleaseArgs(args);
+    const { version, kind, checkOnly } = demoReleaseArgs(args);
     const env = await demoReleaseEnvironment(process.env.LOCALAPPDATA ?? "", process.env.OCS_DEMO_SIGNING_KEY_PASSWORD ?? "");
     const output = join(root, "dist", "releases", version);
     await assertReleaseAvailable(output);
@@ -72,10 +71,11 @@ if (import.meta.main) {
     console.log("Signing key files: present (existing demo identity)");
     console.log("Updater endpoint: " + env.OCS_TAURI_ENDPOINT);
     console.log("Release destination: " + output);
+    console.log("Installer variants: " + releaseKinds(kind).join(", "));
     if (checkOnly) {
       console.log("DEMO_RELEASE_CONFIG_OK (no build, signing, upload or publish performed)");
     } else {
-      await run([process.execPath, "run", "build:release", "--version", version], root, env);
+      await run([process.execPath, "run", "build:release", "--version", version, "--kind", kind], root, env);
     }
   }
 }

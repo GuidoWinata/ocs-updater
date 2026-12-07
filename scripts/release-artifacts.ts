@@ -120,6 +120,7 @@ export async function stageRelease(args: {
   publicKey: string;
   version: string;
   output: string;
+  kind?: "full" | "light";
 }): Promise<void> {
   releaseVersion(args.version);
   await assertReleaseAvailable(args.output);
@@ -138,6 +139,7 @@ export async function stageRelease(args: {
     await writeFile(join(stage, "setup.exe.sha256"), result.sha256 + "  setup.exe\n");
     await writeFile(join(stage, "release.json"), JSON.stringify({
       version: args.version,
+      ...(args.kind ? { kind: args.kind, webview2: args.kind === "full" ? "offlineInstaller" : "skip" } : {}),
       platform: "windows",
       architecture: "x86_64",
       installer: "setup.exe",

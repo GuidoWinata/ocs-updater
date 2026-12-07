@@ -1,7 +1,7 @@
 @import "tailwindcss";
 :root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#172b40;background:#f2f5f9;font-synthesis:none}
 *{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}
-.app{min-height:100vh;--accent:#2455a4}.app.v2{--accent:#6d28d9;background:#f5f0ff}
+.app{min-height:100vh;--accent:#2455a4}.app.v2{--accent:#c2410c;background:#fff7ed}
 .topbar{padding:16px max(24px,calc((100% - 1120px)/2));background:#fff;border-bottom:1px solid #dbe3ed;display:flex;align-items:center;justify-content:space-between;gap:16px}
 .brand{display:flex;align-items:center;gap:12px}.brand small{display:block;color:#617386;font-size:12px}.logo{border-radius:10px;background:var(--accent);color:#fff;font-weight:800;padding:12px;font-size:15px}.version,.pill{font-size:12px;font-weight:700;padding:5px 10px;border-radius:6px;background:#e5edf8;color:var(--accent);white-space:nowrap}
 .shell{max-width:1168px;padding:28px 24px;margin:auto;display:grid;gap:18px}.hero{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:28px;background:var(--accent,#2455a4);border-radius:15px;color:white}.hero h1{font-size:clamp(25px,4vw,36px);font-weight:750;line-height:1.2;margin:8px 0}.hero p{opacity:.92;margin:0}.hero .eyebrow{font-size:11px;letter-spacing:.12em;font-weight:700}.schema{display:grid;min-width:122px;text-align:center;background:#ffffff20;border:1px solid #ffffff40;border-radius:11px;padding:13px}.schema strong{font-size:32px;line-height:1.2}.schema small,.schema span{font-size:12px}

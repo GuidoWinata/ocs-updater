@@ -15,12 +15,18 @@
   Pop $0
 !macroend
 
+!ifdef OCS_LIGHTWEIGHT
+  !define OCS_LIGHT_ARG "-Lightweight"
+!else
+  !define OCS_LIGHT_ARG ""
+!endif
+
 !macro OcsGuard MODE
   Push $0
   Push $1
   InitPluginsDir
   File /oname=$PLUGINSDIR\ocs-installer-guard.ps1 "${TAURIDIR}\nsis\installer-guard.ps1"
-  nsExec::ExecToStack /TIMEOUT=120000 '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\ocs-installer-guard.ps1" -Mode ${MODE} -InstallDir "$INSTDIR" -Manifest "$PLUGINSDIR\ocs-payload.json"'
+  nsExec::ExecToStack /TIMEOUT=120000 '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\ocs-installer-guard.ps1" -Mode ${MODE} -InstallDir "$INSTDIR" -Manifest "$PLUGINSDIR\ocs-payload.json" -RequireWebView2 ${OCS_LIGHT_ARG}'
   Pop $0
   Pop $1
   ${If} $0 != 0
@@ -35,6 +41,15 @@
 !macroend
 
 !macro NSIS_HOOK_PREINSTALL
+  !ifdef OCS_LIGHTWEIGHT
+    ; Also enforce the update-only rule for silent installers (no GUI callback).
+    ${If} $UpdateMode <> 1
+      SetErrorLevel 1
+      IfSilent +2 0
+      MessageBox MB_ICONSTOP "Gunakan Full Installer atau jalankan paket update dengan /UPDATE /P."
+      Abort
+    ${EndIf}
+  !endif
   !insertmacro OcsInstallerMutex
   ; Generate the manifest from the actual patched executable at NSIS compile time.
   !system 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${TAURIDIR}\nsis\generate-payload-manifest.ps1" -TauriDir "${TAURIDIR}" -MainBinary "${MAINBINARYSRCPATH}" -OutputPath "${TAURIDIR}\target\ocs-payload.json"' = 0
