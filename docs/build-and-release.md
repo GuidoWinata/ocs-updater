@@ -54,6 +54,31 @@ Artifact mentah Tauri tetap ada di `src-tauri/target/x86_64-pc-windows-msvc/rele
 
 Build rilis memakai lock `dist/releases/.build-lock` untuk mencegah dua proses build saling menimpa file kerja. Jika komputer mati saat build, pastikan tidak ada build aktif sebelum menghapus lock yang tertinggal. Rilis final yang sudah ada tetap tidak ditimpa.
 
+
+### Build demo HTTPS tanpa konfigurasi key manual
+
+Pada komputer developer Windows yang sudah memiliki pasangan key demo, cukup jalankan:
+
+```powershell
+Set-Location D:\ocs-updater
+bun run build:release:demo --version 1.0.4
+```
+
+Command tersebut memeriksa pasangan key yang sudah ada di `%LOCALAPPDATA%\OCS-Development\tauri-demo-keys\update.key` dan `update.key.pub`, lalu mengatur environment hanya untuk proses build turunannya. Private key diteruskan sebagai path file, public key dibaca dari file .pub. Tidak ada pembuatan key baru, perubahan environment Windows permanen, atau penulisan key ke repository. Untuk key demo yang terenkripsi, sediakan `OCS_DEMO_SIGNING_KEY_PASSWORD` secara aman pada sesi terminal; default password demo kosong.
+
+Command demo ini selalu memakai endpoint Central HTTPS default (`https://ocs-admin.eskalaber.com/api/v1/desktop/windows/x86_64/{{current_version}}`) dan menimpa konfigurasi key/endpoint lama dari sesi terminal untuk proses build tersebut. Ini bukan `build:update-demo` yang memakai localhost. Gunakan katalog dan public key demo yang sama pada Central; jangan gunakan key demo untuk rilis sekolah resmi.
+
+Untuk memeriksa konfigurasi sebelum compile:
+
+```powershell
+bun run build:release:demo --version 1.0.4 --check
+```
+
+Mode check hanya memeriksa file key tersedia, format public key, versi dan tujuan output yang belum digunakan; bukan pengujian signing atau compile installer. Build sebenarnya tetap memakai pipeline `build:release` lengkap, termasuk signing dan verifikasi artifact. Hasil ada di `dist/releases/1.0.4/`. Upload `setup.exe` dan `setup.exe.sig` secara manual. Gunakan versi baru pada setiap rilis.
+
+Untuk production, tetap gunakan `build:release` dengan pasangan key production yang dikonfigurasi secara terpisah.
+
+
 ## Upload dan publish melalui Laravel Central
 
 1. Buka pengelolaan rilis di OCS Admin dan masuk sebagai pengelola.

@@ -12,6 +12,7 @@
     "build": "bun run build:frontend && bun run build:sidecar",
     "build:desktop": "bun run scripts/build-desktop.ts",
     "build:release": "bun run scripts/build-release.ts",
+    "build:release:demo": "bun run scripts/build-release-demo.ts",
     "build:update-demo": "bun run scripts/build-update-demo.ts",
     "package:offline": "bun run scripts/package-offline.ts",
     "typecheck": "bun run scripts/typecheck.ts",

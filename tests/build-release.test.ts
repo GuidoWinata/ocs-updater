@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DEFAULT_RELEASE_ENDPOINT, releaseEndpoint, releaseVersion, stageRelease, verifyReleaseArtifact } from "../scripts/release-artifacts";
+import { demoReleaseArgs, demoReleaseEnvironment } from "../scripts/build-release-demo";
 
 function fixture(payload: Buffer, version = "2.0.0") {
   const { privateKey, publicKey } = generateKeyPairSync("ed25519");
@@ -89,5 +90,42 @@ test("tampering with trusted comment or using another key cannot validate a rele
       .rejects.toThrow();
   } finally {
     await rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("hosted demo requires an explicit valid release version and supports check-only", () => {
+  expect(demoReleaseArgs(["--version", "1.0.4"])).toEqual({ version: "1.0.4", checkOnly: false });
+  expect(demoReleaseArgs(["--version", "1.0.4", "--check"])).toEqual({ version: "1.0.4", checkOnly: true });
+  for (const args of [[], ["1.0.4"], ["--version", "../1.0.4"], ["--version", "1.0.4", "--unknown"]]) {
+    expect(() => demoReleaseArgs(args)).toThrow();
+  }
+});
+
+test("hosted demo loads the existing key files and pins the HTTPS endpoint without reading the private key", async () => {
+  const localAppData = await mkdtemp(join(tmpdir(), "ocs-demo-config-"));
+  try {
+    const keyDir = join(localAppData, "OCS-Development", "tauri-demo-keys");
+    await mkdir(keyDir, { recursive: true });
+    const privatePath = join(keyDir, "update.key");
+    const publicPath = privatePath + ".pub";
+    const data = fixture(Buffer.from("MZ demo configuration fixture"));
+    await expect(demoReleaseEnvironment(localAppData)).rejects.toThrow("Restore the existing key pair");
+    await writeFile(privatePath, "test placeholder, not a real private key");
+    await expect(demoReleaseEnvironment(localAppData)).rejects.toThrow("Restore the existing key pair");
+    await writeFile(publicPath, data.key + "\n");
+    const env = await demoReleaseEnvironment(localAppData);
+    expect(env).toEqual({
+      TAURI_SIGNING_PRIVATE_KEY: privatePath,
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: "",
+      OCS_TAURI_PUBLIC_KEY: data.key,
+      OCS_TAURI_ENDPOINT: DEFAULT_RELEASE_ENDPOINT,
+      OCS_DEMO_UPDATER: "0",
+    });
+    expect((await demoReleaseEnvironment(localAppData, "fixture-password")).TAURI_SIGNING_PRIVATE_KEY_PASSWORD).toBe("fixture-password");
+    expect(await readFile(privatePath, "utf8")).toBe("test placeholder, not a real private key");
+    await writeFile(publicPath, "invalid");
+    await expect(demoReleaseEnvironment(localAppData)).rejects.toThrow("Demo public key format is invalid");
+  } finally {
+    await rm(localAppData, { recursive: true, force: true });
   }
 });
