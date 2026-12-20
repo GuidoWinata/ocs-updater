@@ -2,7 +2,9 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Least-privilege capability for One Click School desktop window",
-  "windows": ["main"],
+  "windows": [
+    "main"
+  ],
   "permissions": [
     "core:default",
     "core:window:allow-maximize",
@@ -13,6 +15,22 @@
     "core:window:allow-close",
     "core:window:allow-show",
     "core:window:allow-set-focus",
-    "core:event:default"
+    "core:event:default",
+    "allow-backend-status",
+    "allow-start-backend",
+    "allow-create-backup",
+    "allow-application-info",
+    "allow-inspect-offline-update",
+    "allow-check-online-update",
+    "allow-install-online-update",
+    "allow-online-update-progress",
+    "allow-content-authorize",
+    "allow-content-sign-out",
+    "allow-check-content-update",
+    "allow-content-update-progress",
+    "allow-start-content-update",
+    "allow-rollback-content-update",
+    "allow-open-content-player",
+    "allow-close-content-player"
   ]
 }

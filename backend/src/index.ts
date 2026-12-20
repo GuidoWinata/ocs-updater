@@ -3,6 +3,7 @@ import { Database } from "bun:sqlite";
 import { timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
+import { checkedPath, createContentService } from "./content";
 
 declare const OCS_BUILD_VERSION: string;
 declare const OCS_BUILD_SCHEMA: number;
@@ -202,21 +203,19 @@ interface ContentItem {
 
 function listContentItems(): { contentVersion: string; items: ContentItem[] } {
   let contentVersion = "2026.12.01";
-  const manifestFile = join(contentDir, "manifest.json");
-  if (existsSync(manifestFile)) {
-    try {
-      const parsed = JSON.parse(readFileSync(manifestFile, "utf8")) as { content_version?: string };
-      if (parsed.content_version) contentVersion = parsed.content_version;
-    } catch {
-      // Ignore malformed optional content manifest
-    }
+  try {
+    const manifestFile = checkedPath(contentDir, ["manifest.json"], true);
+    const parsed = JSON.parse(readFileSync(manifestFile, "utf8")) as { content_version?: string };
+    if (parsed.content_version) contentVersion = parsed.content_version;
+  } catch {
+    // Ignore malformed optional content manifest.
   }
   const categories = ["videos", "images", "audio", "documents"];
   const items: ContentItem[] = [];
   for (const category of categories) {
-    const dir = join(contentDir, category);
-    if (!existsSync(dir)) continue;
-    const stack = [dir];
+    const stack: string[] = [];
+    try { stack.push(checkedPath(contentDir, [category], false)); }
+    catch { continue; }
     while (stack.length > 0) {
       const current = stack.pop()!;
       for (const entry of readdirSync(current, { withFileTypes: true })) {
@@ -244,15 +243,12 @@ function safeResolveContentFile(relPath: string): string | null {
   }
   if (!decoded || decoded.includes("\0")) return null;
   const segments = decoded.split("/");
+  if (segments.length < 2 || !["videos", "images", "audio", "documents"].includes(segments[0])) return null;
   if (!segments.every((s) => /^[A-Za-z0-9_][A-Za-z0-9 ._-]*$/.test(s) && !s.endsWith("."))) {
     return null;
   }
-  const base = resolve(contentDir);
-  const candidate = resolve(base, ...segments);
-  if (!candidate.startsWith(base + sep) && candidate !== base) {
-    return null;
-  }
-  return candidate;
+  try { return checkedPath(contentDir, segments, true); }
+  catch { return null; }
 }
 
 export function serve() {
@@ -265,6 +261,12 @@ export function serve() {
   verifyDB(db);
 
   const internalToken = process.env.OCS_INTERNAL_TOKEN;
+  const content = createContentService(contentDir);
+  const renderer = internalToken ? Bun.serve({
+    hostname: "127.0.0.1", port: 0, fetch: content.render,
+  }) : undefined;
+  if (renderer) content.setPort(renderer.port!);
+  const releaseRef = t.Object({ version: t.Integer({ minimum: 1 }), generation: t.String() });
   let stopping = false;
 
   const app = new Elysia()
@@ -349,6 +351,25 @@ export function serve() {
       },
       { body: t.Object({ name: t.String({ minLength: 1, maxLength: 120 }), class_id: t.Integer({ minimum: 1 }) }) },
     )
+    .get("/api/learning/content", ({ set }) => {
+      set.headers["Cache-Control"] = "no-store";
+      return content.catalog();
+    })
+    .post("/_ocs_internal/content/validate", ({ body, set }) => {
+      if (!internalToken) { set.status = 404; return; }
+      try { content.validate(body.release, body.staged); return { ok: true }; }
+      catch { set.status = 422; return { ok: false }; }
+    }, { body: t.Object({ release: releaseRef, staged: t.Boolean() }) })
+    .post("/_ocs_internal/content/player", ({ body, set }) => {
+      if (!internalToken) { set.status = 404; return; }
+      try { return content.player(body.release, body.id, body.kind); }
+      catch { set.status = 404; return; }
+    }, { body: t.Object({ release: releaseRef, id: t.Integer(), kind: t.Union([t.Literal("lesson"), t.Literal("quiz")]) }) })
+    .post("/_ocs_internal/content/close", ({ body, set }) => {
+      if (!internalToken) { set.status = 404; return; }
+      content.close(body.lease);
+      return { ok: true };
+    }, { body: t.Object({ lease: t.String() }) })
     .get("/api/content", () => listContentItems())
     .get("/api/content/file/*", async ({ params, set }) => {
       const wildcard = (params as Record<string, string>)["*"] ?? "";
@@ -453,6 +474,7 @@ export function serve() {
     stopping = true;
     try {
       await app.stop();
+      renderer?.stop(true);
       try {
         db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
       } catch {

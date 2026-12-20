@@ -1,4 +1,5 @@
 mod backup;
+mod content;
 mod online;
 mod config;
 mod ocs_package;
@@ -13,6 +14,7 @@ use tauri_plugin_dialog::DialogExt;
 struct Desktop {
     paths: paths::AppPaths,
     backend: sidecar::SidecarManager,
+    content: content::Content,
     operation: Mutex<()>,
     update_busy: std::sync::atomic::AtomicBool,
     update_progress: Mutex<online::Progress>,
@@ -258,6 +260,7 @@ pub fn run() {
             app.manage(Desktop {
                 paths,
                 backend: sidecar::SidecarManager::new(),
+                content: content::Content::default(),
                 operation: Mutex::new(()),
                 update_busy: std::sync::atomic::AtomicBool::new(false),
                 update_progress: Mutex::new(online::Progress::default()),
@@ -273,9 +276,18 @@ pub fn run() {
             inspect_offline_update,
             online::check_online_update,
             online::install_online_update,
-            online::online_update_progress
+            online::online_update_progress,
+            content::content_authorize,
+            content::content_sign_out,
+            content::check_content_update,
+            content::content_update_progress,
+            content::start_content_update,
+            content::rollback_content_update,
+            content::open_content_player,
+            content::close_content_player
         ])
         .on_window_event(|window, event| {
+            if window.label() != "main" { return; }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
                 let Some(state) = window.try_state::<Desktop>() else { return };
                 if state.update_busy.load(std::sync::atomic::Ordering::Acquire) {
@@ -292,6 +304,8 @@ pub fn run() {
                         let title: Vec<u16> = "One Click School".encode_utf16().chain(Some(0)).collect();
                         MessageBoxW(std::ptr::null_mut(), msg.as_ptr(), title.as_ptr(), MB_OK | MB_ICONERROR);
                     }
+                } else if let Some(player) = window.app_handle().get_webview_window("content-player") {
+                    let _ = player.destroy();
                 }
             }
         })

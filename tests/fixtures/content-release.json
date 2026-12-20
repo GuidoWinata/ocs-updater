@@ -1,0 +1,76 @@
+{
+  "manifest": {
+    "schema_version": 1,
+    "version": 1,
+    "published_at": "2026-12-20T08:00:00.000Z",
+    "release_id": "00000000-0000-4000-8000-000000000001",
+    "previous_release_id": null,
+    "files": [
+      {
+        "path": "assets/lesson.css",
+        "object_key": "content/objects/sha256/1ad6c02ab4551719a21741130be694b353089ae9ccfe23bda5865d3c42d93666",
+        "size": 53,
+        "sha256": "1ad6c02ab4551719a21741130be694b353089ae9ccfe23bda5865d3c42d93666"
+      },
+      {
+        "path": "assets/lesson.js",
+        "object_key": "content/objects/sha256/3cc915b55812e90c560dd2d003e3b56a0c4858b22916f3bcf854cfc3d7bfa65f",
+        "size": 64,
+        "sha256": "3cc915b55812e90c560dd2d003e3b56a0c4858b22916f3bcf854cfc3d7bfa65f"
+      },
+      {
+        "path": "assets/nested.css",
+        "object_key": "content/objects/sha256/9061329e13091eab065206cfdbbed00276f937fa5fe67f8324bd37f6f4ffc422",
+        "size": 26,
+        "sha256": "9061329e13091eab065206cfdbbed00276f937fa5fe67f8324bd37f6f4ffc422"
+      },
+      {
+        "path": "data/materials.json",
+        "object_key": "content/objects/sha256/f40041df46fe0cbd3493db057b996c269d6b7e579cc7e5b394dfd8894e0750bb",
+        "size": 426,
+        "sha256": "f40041df46fe0cbd3493db057b996c269d6b7e579cc7e5b394dfd8894e0750bb"
+      },
+      {
+        "path": "data/schedules.json",
+        "object_key": "content/objects/sha256/e8ee7f79ae75e5b37b2311d9d83d917c13e8dc31ffcb61287cf326402e8c52b5",
+        "size": 342,
+        "sha256": "e8ee7f79ae75e5b37b2311d9d83d917c13e8dc31ffcb61287cf326402e8c52b5"
+      },
+      {
+        "path": "images/picture.svg",
+        "object_key": "content/objects/sha256/ac37b17bb86b354828bc8889bb957cc15e4246e71f53f7ec44f86f96987710ee",
+        "size": 108,
+        "sha256": "ac37b17bb86b354828bc8889bb957cc15e4246e71f53f7ec44f86f96987710ee"
+      },
+      {
+        "path": "materials/41/lesson.html",
+        "object_key": "content/objects/sha256/bfce445b7069ede0f40576b9b6a2092fc70a7184f6d8689480bd971351fcb753",
+        "size": 292,
+        "sha256": "bfce445b7069ede0f40576b9b6a2092fc70a7184f6d8689480bd971351fcb753"
+      },
+      {
+        "path": "materials/41/quiz.html",
+        "object_key": "content/objects/sha256/6fa9d623bf86d11bbbd15e2e1f9ff40cbdcd50c84a7a22256ffee2a8b30eaa91",
+        "size": 124,
+        "sha256": "6fa9d623bf86d11bbbd15e2e1f9ff40cbdcd50c84a7a22256ffee2a8b30eaa91"
+      },
+      {
+        "path": "videos/intro.mp4",
+        "object_key": "content/objects/sha256/c0adada0076db05b35424306f145e7d196e686ec91c281896155dbf29dbe9cbc",
+        "size": 21,
+        "sha256": "c0adada0076db05b35424306f145e7d196e686ec91c281896155dbf29dbe9cbc"
+      }
+    ]
+  },
+  "contents": {
+    "data/materials.json": "{\"schema_version\":1,\"grades\":[{\"id\":10,\"name\":\"Kelas 1\",\"sort_order\":2}],\"subjects\":[{\"id\":2,\"name\":\"Matematika\",\"code\":\"MTK\",\"color\":\"blue\"}],\"materials\":[{\"id\":41,\"grade_id\":10,\"subject_id\":2,\"title\":\"Materi Portal\",\"summary\":\"Ringkasan asli\",\"lesson\":\"materials/41/lesson.html\",\"quiz\":\"materials/41/quiz.html\",\"assets\":[\"assets/lesson.css\",\"assets/lesson.js\",\"assets/nested.css\",\"images/picture.svg\",\"videos/intro.mp4\"]}]}\n",
+    "data/schedules.json": "{\"schema_version\":1,\"grades\":[{\"id\":10,\"name\":\"Kelas 1\",\"sort_order\":2},{\"id\":20,\"name\":\"Prasekolah\",\"sort_order\":1}],\"weeks\":[{\"id\":200,\"grade_id\":10,\"week_number\":42,\"items\":[{\"id\":1,\"day_of_week\":\"SENIN\",\"material_id\":41,\"sort_order\":1,\"notes\":\"\"},{\"id\":3,\"day_of_week\":\"SENIN\",\"material_id\":41,\"sort_order\":2,\"notes\":\"Catatan admin\"}]}]}\n",
+    "materials/41/lesson.html": "<!doctype html><html><head><link rel=\"stylesheet\" href=\"../../assets/lesson.css\"></head><body><p id=\"result\">lesson</p><img id=\"picture\" src=\"../../images/picture.svg\"><video id=\"video\" src=\"../../videos/intro.mp4\" controls></video><script src=\"../../assets/lesson.js\"></script></body></html>",
+    "materials/41/quiz.html": "<!doctype html><html><body><button id=\"quiz\" onclick=\"this.textContent='quiz answered'\">quiz question</button></body></html>",
+    "assets/lesson.css": "@import \"./nested.css\"; body {color: rgb(24, 42, 12)}",
+    "assets/nested.css": "#result {font-weight: 700}",
+    "assets/lesson.js": "document.querySelector(\"#result\").textContent = \"script loaded\";",
+    "images/picture.svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"2\" height=\"2\"><rect width=\"2\" height=\"2\" fill=\"green\"/></svg>",
+    "videos/intro.mp4": "synthetic-video-bytes"
+  }
+}

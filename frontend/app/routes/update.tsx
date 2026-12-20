@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { native } from "../desktop";
+import { isDesktop, native } from "../desktop";
 import { UpdateProgressView, useDesktopUpdates } from "../desktop-updates";
 import { updateErrorText } from "../update-controller";
 
@@ -13,18 +13,21 @@ type Info = {
 type Inspection = { signature_valid: boolean; eligible: boolean; reason?: string; manifest: { version: string; release_notes: string } };
 
 export default function Update() {
-  const { state, controller } = useDesktopUpdates();
+  const { state, controller, content } = useDesktopUpdates();
   const [info, setInfo] = useState<Info>();
   const [message, setMessage] = useState("");
   const [inspection, setInspection] = useState<Inspection>();
   const refresh = () => native<Info>("application_info").then(setInfo);
-  const busy = state.checking || state.installing || state.maintenance;
+  const appBusy = state.checking || state.installing || state.maintenance;
+  const busy = appBusy || Boolean(content.busy);
   useEffect(() => {
     let active = true;
     native<Info>("application_info").then(value => { if (active) setInfo(value); })
       .catch(() => { if (active) setMessage("Buka halaman ini melalui aplikasi desktop OCS."); });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => { void content.check(); }, [content.check]);
 
   return <div className="app v2"><main className="shell">
     {!state.installing && <Link to="/">Kembali ke dashboard</Link>}
@@ -48,6 +51,7 @@ export default function Update() {
       {state.message && <p role="status" aria-live="polite">{state.message}</p>}
       {state.error && <p className="error" role="alert">{state.error}</p>}
     </section>
+    {isDesktop() && <ContentUpdatePanel disabled={appBusy} />}
     <section className="panel"><h2>Pembaruan offline</h2>
       <button disabled={busy || !info} onClick={async () => {
         setInspection(undefined); setMessage("");
@@ -85,4 +89,60 @@ export default function Update() {
     </section>
     {message && <p role="status" aria-live="polite">{message}</p>}
   </main></div>;
+}
+
+const contentLabels: Record<string, string> = {
+  initial: "Update Available", available: "Update Available", up_to_date: "Konten sudah mutakhir.",
+  offline: "Portal sedang offline.", unauthorized: "Masuk ke Portal untuk memeriksa pembaruan konten.",
+  damaged: "Konten lokal perlu diperbaiki.", failed: "Pemeriksaan konten gagal.",
+  no_release: "Portal belum menyediakan rilis konten.",
+};
+const progressLabels: Record<string, string> = {
+  planning: "Memeriksa file terpasang…", downloading: "Mengunduh konten…",
+  verifying: "Memverifikasi rilis…", installing: "Mengaktifkan rilis…",
+};
+
+function ContentUpdatePanel({ disabled }: { disabled: boolean }) {
+  const { content } = useDesktopUpdates();
+  const { status, progress, busy, error, notice } = content;
+  const locked = disabled || Boolean(busy);
+  const showProgress = busy === "install";
+  return <section className="panel">
+    <h2>Konten pembelajaran</h2>
+    <p>{status?.installed ? "Rilis terpasang " + status.installed : "Belum ada konten terpasang."}</p>
+    {status && <p role="status">{contentLabels[status.state]} {status.message}</p>}
+    {status?.local_damaged && status.state !== "damaged" && <p role="status">Konten lokal perlu diperbaiki.</p>}
+    {status?.state === "unauthorized" && <form onSubmit={event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const fields = new FormData(form);
+      const email = String(fields.get("email") ?? "");
+      const password = String(fields.get("password") ?? "");
+      form.reset();
+      void content.authorize(email, password);
+    }}>
+      <label>Email administrator <input name="email" type="email" autoComplete="username" required /></label>
+      <label>Kata sandi <input name="password" type="password" autoComplete="current-password" required /></label>
+      <button disabled={locked}>Masuk ke Portal</button>
+    </form>}
+    <div className="update-actions">
+      <button type="button" disabled={locked} onClick={() => void content.check()}>Check for Updates</button>
+      {status?.target && <button type="button" disabled={locked} onClick={content.install}>
+        {error ? "Coba lagi" : status.target === status.installed ? "Periksa dan perbaiki" : "Update Now"}
+      </button>}
+      {status?.can_rollback && <button type="button" disabled={locked} onClick={() => {
+        if (window.confirm("Aktifkan kembali rilis konten sebelumnya?")) void content.rollback();
+      }}>Gunakan rilis sebelumnya</button>}
+      {status && !["unauthorized", "unconfigured"].includes(status.state) &&
+        <button type="button" disabled={locked} onClick={() => void content.signOut()}>Keluar dari Portal</button>}
+    </div>
+    {showProgress && <div role="status">
+      <p>{progressLabels[progress?.stage ?? "planning"] ?? progressLabels.planning}</p>
+      {progress?.stage === "downloading" && <progress aria-label="Progres unduhan konten"
+        max={progress.total || 1} value={progress.downloaded} />}
+    </div>}
+    {busy === "rollback" && <p role="status">Memverifikasi rilis sebelumnya…</p>}
+    {error && <p role="alert" className="error">{error}</p>}
+    {notice && <p role="status">{notice}</p>}
+  </section>;
 }

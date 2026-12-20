@@ -1,12 +1,14 @@
 import { test, expect } from "bun:test";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { resolve, join } from "node:path";
+import { resolve, join, sep } from "node:path";
 import { Database } from "bun:sqlite";
 
 test("compiled sidecar preserves WAL data, authenticates API and exits gracefully", async () => {
   const directory = await mkdtemp(join(tmpdir(), "ocs-desktop-test-"));
-  const exe = resolve("src-tauri/binaries/ocs-backend-x86_64-pc-windows-msvc.exe");
+  const target = process.platform === "win32" ? "x86_64-pc-windows-msvc.exe" :
+    process.arch === "arm64" ? "aarch64-unknown-linux-gnu" : "x86_64-unknown-linux-gnu";
+  const exe = resolve("src-tauri/binaries/ocs-backend-" + target);
   const env = { ...process.env, OCS_DATA_DIR: directory, OCS_MIGRATIONS_DIR: resolve("backend/migrations"), OCS_INTERNAL_TOKEN: "isolated-test-token", OCS_PORT: "0" };
   let child: ReturnType<typeof Bun.spawn> | undefined;
   try {
@@ -42,7 +44,7 @@ test("compiled sidecar preserves WAL data, authenticates API and exits gracefull
     child?.kill();
     if (child) await child.exited;
     // Only remove the unique test directory created above, inside the OS temp directory.
-    if (!resolve(directory).startsWith(resolve(tmpdir()) + "\\")) throw new Error("Unsafe test cleanup path");
+    if (!resolve(directory).startsWith(resolve(tmpdir()) + sep)) throw new Error("Unsafe test cleanup path");
     await rm(directory, { recursive: true, force: true });
   }
 }, 30000);
