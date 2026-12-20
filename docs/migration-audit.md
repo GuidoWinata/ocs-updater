@@ -4,7 +4,7 @@ Audit performed before source changes. The working tree already contained uncomm
 
 | Responsibility | Existing implementation | Initial status |
 | --- | --- | --- |
-| Business UI | `frontend/app/routes/home.tsx`, React Router SPA on Vite, Tailwind, system fonts | Dashboard, students, attendance, progress; API calls relative to Go proxy |
+| Business UI | Former demo `frontend/app/routes/home.tsx` (replaced by Learning startup), React Router SPA on Vite, Tailwind, system fonts | Dashboard, students, attendance, progress; API calls relative to Go proxy |
 | Backend | `backend/src/index.ts`, Elysia, Bun SQLite | Loopback HTTP, token authentication, migrations and health CLI, content listing/files, graceful shutdown |
 | Database | `backend/migrations/0001.sql`, `0002.sql` | Transactional schema 1→2; students/classes/subjects then attendance/progress. No quiz implementation exists |
 | Native launcher | `launcher/main.go`, Windows/Linux locks | Child lifecycle, readiness, reverse proxy, browser launch, updater page |

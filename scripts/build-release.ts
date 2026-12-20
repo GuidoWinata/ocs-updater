@@ -90,7 +90,7 @@ try {
   });
   console.log("Release ready: " + output);
   if (kind !== "light") console.log("Full offline installation: " + join(output, "full", "setup.exe"));
-  if (kind !== "full") console.log("Upload only light/setup.exe and light/setup.exe.sig to OCS Central.");
+  if (kind !== "full") console.log("Upload light/setup.exe, light/setup.exe.sig and release-set.json to OCS Admin Portal.");
 } finally {
   await rm(lock, { recursive: true, force: true });
 }

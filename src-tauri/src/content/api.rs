@@ -34,16 +34,55 @@ impl Error {
     }
 }
 
+const DEFAULT_PORTAL_ORIGIN: &str = "https://ocs-admin-api.smartlogy.fun";
+
 pub fn origin() -> Result<Url, String> {
-    let configured = std::env::var("OCS_CONTENT_PORTAL_ORIGIN")
-        .ok()
-        .or_else(|| option_env!("OCS_CONTENT_PORTAL_ORIGIN").map(String::from))
-        .ok_or("Alamat HTTPS Portal konten belum dikonfigurasi.")?;
-    let url = Url::parse(&configured).map_err(|_| "Alamat Portal konten tidak valid.")?;
+    let runtime = std::env::var("OCS_CONTENT_PORTAL_ORIGIN").ok();
+    resolve_origin(runtime.as_deref(), option_env!("OCS_CONTENT_PORTAL_ORIGIN"))
+}
+
+fn resolve_origin(runtime: Option<&str>, compiled: Option<&str>) -> Result<Url, String> {
+    let configured = runtime
+        .or(compiled)
+        .unwrap_or(DEFAULT_PORTAL_ORIGIN);
+    let url = Url::parse(configured).map_err(|_| "Alamat Portal konten tidak valid.")?;
     if !https(&url) || url.path() != "/" || url.query().is_some() {
         return Err("Konfigurasi Portal harus berupa origin HTTPS.".into());
     }
     Ok(url)
+}
+
+#[cfg(test)]
+mod origin_tests {
+    use super::*;
+
+    #[test]
+    fn content_origin_defaults_to_smartlogy_and_respects_override_precedence() {
+        assert_eq!(
+            resolve_origin(None, None).unwrap().as_str(),
+            "https://ocs-admin-api.smartlogy.fun/"
+        );
+        let compiled = "https://staging.example.com";
+        let runtime = "https://runtime.example.com:8443";
+        assert_eq!(
+            resolve_origin(None, Some(compiled)).unwrap().as_str(),
+            "https://staging.example.com/"
+        );
+        assert_eq!(
+            resolve_origin(Some(runtime), Some(compiled)).unwrap().as_str(),
+            "https://runtime.example.com:8443/"
+        );
+        for invalid in [
+            "",
+            "http://example.com",
+            "https://user:password@example.com",
+            "https://example.com/path",
+            "https://example.com/?q=1",
+            "https://example.com/#fragment",
+        ] {
+            assert!(resolve_origin(Some(invalid), Some(compiled)).is_err());
+        }
+    }
 }
 
 pub fn https(url: &Url) -> bool {

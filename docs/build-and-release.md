@@ -1,6 +1,6 @@
 # Build lokal dan rilis desktop OCS
 
-OCS dibangun di Windows developer. Hasil build diunggah ke Laravel Central pada project `D:\ocs-admin`. GitHub Actions boleh digunakan, tetapi tidak diperlukan. Simpan source di Git; direktori `dist/`, compiler output, installer dan private key tetap di luar Git.
+OCS dibangun di Windows developer. Hasil build diunggah ke OCS Admin Portal (`https://ocs-admin.smartlogy.fun`); API update berada di `https://ocs-admin-api.smartlogy.fun`. GitHub Actions boleh digunakan, tetapi tidak diperlukan. Simpan source di Git; direktori `dist/`, compiler output, installer dan private key tetap di luar Git.
 
 ## Prasyarat
 
@@ -27,13 +27,13 @@ $env:TAURI_SIGNING_PRIVATE_KEY = 'C:\OCS-Keys\desktop-update.key'
 $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = '<password jika key dienkripsi>'
 $env:OCS_TAURI_PUBLIC_KEY = (Get-Content -Raw 'C:\OCS-Keys\desktop-update.key.pub').Trim()
 # Optional: override the default Central endpoint for a different HTTPS environment.
-# $env:OCS_TAURI_ENDPOINT = 'https://ocs-admin.eskalaber.com/api/v1/desktop/windows/x86_64/{{current_version}}'
+# $env:OCS_TAURI_ENDPOINT = 'https://ocs-admin-api.smartlogy.fun/api/v1/desktop/windows/x86_64/{{current_version}}'
 bun run build:release --version 1.0.3
 ```
 
 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` boleh tidak diisi jika key tidak memakai password. Private key Tauri hanya dipakai oleh proses build; jangan unggah key ke Central atau memasukkannya ke Git. `OCS_TAURI_PUBLIC_KEY` berisi isi file public key Tauri.
 
-Endpoint default untuk `build:release` adalah `https://ocs-admin.eskalaber.com/api/v1/desktop/windows/x86_64/{{current_version}}`. Tidak perlu mengatur `OCS_TAURI_ENDPOINT` lagi untuk Central ini; environment variable tersebut tetap dapat dipakai untuk override HTTPS (misalnya staging). Hapus override lama jika ingin memakai default baru. `build:update-demo` tetap khusus simulasi loopback HTTP. Endpoint native tertanam saat build; aplikasi yang sebelumnya dikompilasi untuk localhost perlu dipasang ulang dengan installer signed versi baru yang menunjuk ke Central HTTPS.
+Endpoint default untuk `build:release` adalah `https://ocs-admin-api.smartlogy.fun/api/v1/desktop/windows/x86_64/{{current_version}}`. Tidak perlu mengatur `OCS_TAURI_ENDPOINT` lagi untuk Central ini; environment variable tersebut tetap dapat dipakai untuk override HTTPS (misalnya staging). Hapus override lama jika ingin memakai default baru. `build:update-demo` tetap khusus simulasi loopback HTTP. Endpoint native tertanam saat build; aplikasi yang sebelumnya dikompilasi untuk localhost perlu dipasang ulang dengan installer signed versi baru yang menunjuk ke Central HTTPS.
 
 `OCS_OFFLINE_PUBLIC_KEY` bersifat opsional untuk fitur inspeksi paket `.ocs` lama. Jika fitur itu dipakai, isi dengan public key Ed25519 hex yang sesuai sebelum build; key tersebut tetap dikompilasi ke aplikasi. Build installer Tauri `.exe` + `.sig` tidak memerlukan key format lama ini.
 
@@ -84,7 +84,7 @@ bun run build:release:demo --version 1.0.4
 
 Command tersebut memeriksa pasangan key yang sudah ada di `%LOCALAPPDATA%\OCS-Development\tauri-demo-keys\update.key` dan `update.key.pub`, lalu mengatur environment hanya untuk proses build turunannya. Private key diteruskan sebagai path file, public key dibaca dari file .pub. Tidak ada pembuatan key baru, perubahan environment Windows permanen, atau penulisan key ke repository. Untuk key demo yang terenkripsi, sediakan `OCS_DEMO_SIGNING_KEY_PASSWORD` secara aman pada sesi terminal; default password demo kosong.
 
-Command demo ini selalu memakai endpoint Central HTTPS default (`https://ocs-admin.eskalaber.com/api/v1/desktop/windows/x86_64/{{current_version}}`) dan menimpa konfigurasi key/endpoint lama dari sesi terminal untuk proses build tersebut. Ini bukan `build:update-demo` yang memakai localhost. Gunakan katalog dan public key demo yang sama pada Central; jangan gunakan key demo untuk rilis sekolah resmi.
+Command demo ini selalu memakai endpoint Central HTTPS default (`https://ocs-admin-api.smartlogy.fun/api/v1/desktop/windows/x86_64/{{current_version}}`) dan menimpa konfigurasi key/endpoint lama dari sesi terminal untuk proses build tersebut. Ini bukan `build:update-demo` yang memakai localhost. Gunakan katalog dan public key demo yang sama pada Central; jangan gunakan key demo untuk rilis sekolah resmi.
 
 Untuk memeriksa konfigurasi sebelum compile:
 
@@ -92,16 +92,16 @@ Untuk memeriksa konfigurasi sebelum compile:
 bun run build:release:demo --version 1.0.4 --check
 ```
 
-Mode check hanya memeriksa file key tersedia, format public key, versi dan tujuan output yang belum digunakan; bukan pengujian signing atau compile installer. Build sebenarnya tetap memakai pipeline `build:release` lengkap, termasuk signing dan verifikasi artifact. Hasil rilis baru ada pada `dist/releases/<version>/full/` dan `light/`. Upload hanya `light/setup.exe` dan `light/setup.exe.sig` secara manual. Untuk hanya satu jenis gunakan `bun run build:release:demo:full --version <versi-baru>` atau `bun run build:release:demo:light --version <versi-baru>`. Opsi `--check` juga berlaku pada kedua command tersebut. Gunakan versi baru pada setiap rilis.
+Mode check hanya memeriksa file key tersedia, format public key, versi dan tujuan output yang belum digunakan; bukan pengujian signing atau compile installer. Build sebenarnya tetap memakai pipeline `build:release` lengkap, termasuk signing dan verifikasi artifact. Hasil rilis baru ada pada `dist/releases/<version>/full/` dan `light/`. Upload `light/setup.exe`, `light/setup.exe.sig`, dan `release-set.json` secara manual. Untuk hanya satu jenis gunakan `bun run build:release:demo:full --version <versi-baru>` atau `bun run build:release:demo:light --version <versi-baru>`. Opsi `--check` juga berlaku pada kedua command tersebut. Gunakan versi baru pada setiap rilis.
 
 Untuk production, tetap gunakan `build:release` dengan pasangan key production yang dikonfigurasi secara terpisah.
 
 
-## Upload dan publish melalui Laravel Central
+## Upload dan publish melalui OCS Admin Portal
 
 1. Buka pengelolaan rilis di OCS Admin dan masuk sebagai pengelola.
 2. Isi versi yang persis sama dengan hasil build dan catatan perubahan.
-3. Upload `light/setup.exe` bersama `light/setup.exe.sig` dari direktori versi yang sama. Jangan upload pasangan full untuk pembaruan rutin.
+3. Upload `light/setup.exe`, `light/setup.exe.sig`, dan `release-set.json` dari direktori versi yang sama. Jangan upload pasangan full untuk pembaruan rutin.
 4. Periksa rilis draft dan URL download yang ditampilkan.
 5. Publish saat pasangan artifact dan versi sudah benar. Hanya rilis yang dipublikasikan diberikan oleh API update.
 

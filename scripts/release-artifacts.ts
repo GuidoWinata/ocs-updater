@@ -11,7 +11,7 @@ export function releaseVersion(value: string): string {
   return value;
 }
 
-export const DEFAULT_RELEASE_ENDPOINT = "https://ocs-admin.eskalaber.com/api/v1/desktop/windows/x86_64/{{current_version}}";
+export const DEFAULT_RELEASE_ENDPOINT = "https://ocs-admin-api.smartlogy.fun/api/v1/desktop/windows/x86_64/{{current_version}}";
 
 export function releaseEndpoint(value?: string): string {
   const resolved = value?.trim() || DEFAULT_RELEASE_ENDPOINT;

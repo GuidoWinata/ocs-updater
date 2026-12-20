@@ -30,7 +30,7 @@ export default function Update() {
   useEffect(() => { void content.check(); }, [content.check]);
 
   return <div className="app v2"><main className="shell">
-    {!state.installing && <Link to="/">Kembali ke dashboard</Link>}
+    {!state.installing && <Link to="/learning">Kembali ke dashboard</Link>}
     <section className="panel"><h1>Pembaruan aplikasi</h1>
       <p>One Click School {info?.version} · SQLite {info?.schema ?? "—"} · {info?.os} {info?.architecture}</p>
       <p>OCS tetap dapat digunakan tanpa koneksi internet.</p>

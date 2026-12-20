@@ -22,8 +22,8 @@ function fixture(payload: Buffer, version = "2.0.0", keyPair = generateKeyPairSy
   return { key, signature: Buffer.from(lines.join("\n")).toString("base64"), lines };
 }
 
-test("release defaults to hosted OCS Central and permits explicit HTTPS overrides", () => {
-  const hosted = "https://ocs-admin.eskalaber.com/api/v1/desktop/windows/x86_64/{{current_version}}";
+test("release defaults to the Smartlogy Admin API and permits explicit HTTPS overrides", () => {
+  const hosted = "https://ocs-admin-api.smartlogy.fun/api/v1/desktop/windows/x86_64/{{current_version}}";
   expect(DEFAULT_RELEASE_ENDPOINT).toBe(hosted);
   expect(releaseEndpoint()).toBe(hosted);
   expect(releaseEndpoint("   ")).toBe(hosted);

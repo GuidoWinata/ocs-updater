@@ -62,7 +62,7 @@ bun run dev:backend
 bun run dev:frontend
 ```
 
-Buka `http://localhost:5173/learning` atau `http://localhost:5173/learning/materials`. Jika belum ada konten, pilih **Gunakan data demo**. Mode browser tidak memiliki bridge native Tauri; pengunduhan konten, player native, dan instalasi update perlu diuji di desktop. Server backend standalone menggunakan `backend/.local/` secara default dan bukan server publik. Tidak perlu membuat database MySQL atau menjalankan migrasi Admin Portal di repo desktop.
+Buka `http://localhost:5173/` (otomatis menuju dashboard Learning) atau `http://localhost:5173/learning/materials`. Jika belum ada konten, pilih **Gunakan data demo**. Mode browser tidak memiliki bridge native Tauri; pengunduhan konten, player native, dan instalasi update perlu diuji di desktop. Server backend standalone menggunakan `backend/.local/` secara default dan bukan server publik. Tidak perlu membuat database MySQL atau menjalankan migrasi Admin Portal di repo desktop.
 
 ### B. Native Tauri di Windows (jalur utama)
 
@@ -97,12 +97,12 @@ Pasang Rust stable terlebih dahulu jika belum tersedia. Toolchain Linux tidak da
 
 ## 5. Environment dan data
 
-Tidak ada `.env` wajib desktop untuk pengembangan UI lokal. Variabel berikut dibaca dari environment proses/build sesuai fungsinya.
+Saat Tauri dibuka, layanan lokal disiapkan dahulu lalu aplikasi langsung menampilkan dashboard Learning (`/learning`). Dashboard demo lama tidak lagi memiliki halaman atau menu; opsi data demo Learning tetap tersedia untuk pengujian. Tidak ada `.env` wajib desktop untuk pengembangan UI lokal. Variabel berikut dibaca dari environment proses/build sesuai fungsinya.
 
 | Variable | Kapan digunakan |
 | --- | --- |
 | `OCS_DATA_DIR` | Runtime: override direktori data node; gunakan direktori terpisah saat testing. Default native mengikuti app-data Tauri `school.oneclick.ocs`. |
-| `OCS_CONTENT_PORTAL_ORIGIN` | Runtime (prioritas) atau sebelum build native: origin API Admin Portal HTTPS, tanpa path/query/fragment. Wajib untuk update konten Portal. |
+| `OCS_CONTENT_PORTAL_ORIGIN` | Runtime (prioritas) atau sebelum build native: origin API Admin Portal HTTPS, tanpa path/query/fragment. Default: https://ocs-admin-api.smartlogy.fun; override hanya diperlukan untuk lingkungan lain. |
 | `OCS_TAURI_ENDPOINT` | Build rilis: override URL katalog update aplikasi dengan placeholder `{{current_version}}`. Default lihat bagian rilis. |
 | `OCS_TAURI_PUBLIC_KEY` | Build rilis: isi base64 dari public key Tauri `.pub`; sama dengan `OCS_APPLICATION_UPDATE_PUBLIC_KEY` di Portal. |
 | `TAURI_SIGNING_PRIVATE_KEY` | Build rilis: path ke private key Tauri yang aman di luar Git. |
@@ -128,7 +128,7 @@ Jangan menghapus folder data, database, backup, atau key ketika melakukan update
 
 1. Setup **OCS Admin Portal** beserta database, private S3 dan akun Admin/Super Admin aktif sesuai README-nya.
 2. Unggah lesson/quiz HTML dan asset relatif ke storage; buat jadwal di Portal. Publikasikan dari **Bank Materi Belajar → Rilis Konten Offline**.
-3. Jalankan desktop menggunakan `OCS_CONTENT_PORTAL_ORIGIN` yang sesuai. Portal API dan signed object URL harus memakai HTTPS yang dapat dijangkau tanpa redirect; HTTP lokal tidak didukung jalur konten native.
+3. Jalankan desktop (default API Smartlogy); atur `OCS_CONTENT_PORTAL_ORIGIN` jika lingkungan berbeda. Portal API dan signed object URL harus memakai HTTPS yang dapat dijangkau tanpa redirect; HTTP lokal tidak didukung jalur konten native.
 4. Buka **Pembaruan sistem** dan masuk dengan administrator Portal. Pilih update konten jika tersedia. Updater memvalidasi manifest dan SHA-256, mengunduh file baru/berubah, lalu mengaktifkan konten secara atomik.
 5. Buka materi, quiz, dan jadwal tanpa internet. Uji perubahan jadwal saja, perubahan HTML saja, dan perubahan media saja.
 
@@ -139,10 +139,10 @@ Konten dan aplikasi memiliki versi yang independen. Konten tidak mengubah file e
 Update aplikasi menggunakan installer Lightweight yang ditandatangani, bukan incremental file seperti Content Release. Katalog default saat build:
 
 ```text
-https://ocs-admin.eskalaber.com/api/v1/desktop/windows/x86_64/{{current_version}}
+https://ocs-admin-api.smartlogy.fun/api/v1/desktop/windows/x86_64/{{current_version}}
 ```
 
-Untuk deployment lain, tetapkan `OCS_TAURI_ENDPOINT` sebelum build. Contoh untuk staging di Windows PowerShell (ganti URL dan path key):
+Untuk deployment lain, tetapkan `OCS_TAURI_ENDPOINT` sebelum build. Installer lama yang dibangun untuk Eskalaber tidak otomatis berpindah ke Smartlogy; gunakan installer signed baru yang menanamkan endpoint baru. Contoh untuk staging di Windows PowerShell (ganti URL dan path key):
 
 ```powershell
 $env:OCS_CONTENT_PORTAL_ORIGIN = 'https://api-staging.example.com'

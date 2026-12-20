@@ -4,7 +4,7 @@ OCS uses three independent versions. Tauri and the compiled sidecar have an appl
 
 ## Portal configuration and authorization
 
-Set `OCS_CONTENT_PORTAL_ORIGIN` to the trusted Admin Portal **API** HTTPS origin (scheme, host, and optional port) in the administrator-controlled application environment. A managed build can set the same variable before the native build to supply the default. The runtime setting takes precedence. The native integration rejects HTTP, credentials, paths, queries, and fragments in this setting. The application-update catalogue retains its separate endpoint and signing configuration.
+The default content origin is `https://ocs-admin-api.smartlogy.fun`. To target another environment, set `OCS_CONTENT_PORTAL_ORIGIN` to its trusted Admin Portal **API** HTTPS origin (scheme, host, and optional port). A managed build can set the same variable before the native build to supply the default. The runtime setting takes precedence. The native integration rejects HTTP, credentials, paths, queries, and fragments in this setting. The application-update catalogue retains its separate endpoint and signing configuration.
 
 On **Pembaruan sistem**, sign in with an active Admin or Super Admin account. Rust uses the Portal web client's Better Auth email/password endpoint, `POST /api/auth/sign-in/email`, with `rememberMe: false`. The password is used for that request. The session token stays in native process memory and is usable for up to an hour against the configured Portal. The operator can sign out using Better Auth. An expired or rejected session requires sign-in again. Each desktop launch starts without a Portal session. The learning client uses the locally installed release with no Portal session.
 
