@@ -1,6 +1,6 @@
 # Requirement status and acceptance evidence
 
-Status as of 2026-12-03. **Migration incomplete; Go decommissioning is not authorized by parity evidence.**
+Status as of 2026-12-03. For the later learning-content integration and current WebView2 acceptance checklist, see [offline learning content distribution](content-distribution.md). **Migration incomplete; Go decommissioning is not authorized by parity evidence.**
 
 | Phase | Status | Evidence / remaining work |
 | --- | --- | --- |

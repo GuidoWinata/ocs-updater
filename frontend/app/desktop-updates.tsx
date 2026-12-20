@@ -1,10 +1,11 @@
 import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { useBlocker } from "react-router";
+import { Link, useBlocker } from "react-router";
 import { isDesktop, native } from "./desktop";
 import { UPDATE_INTERVAL_MS, UpdateController } from "./update-controller";
+import { useContentUpdater } from "./content-updates";
 import type { UpdateProgress, UpdateState } from "./update-controller";
 
-const UpdateContext = createContext<{ state: UpdateState; controller: UpdateController } | null>(null);
+const UpdateContext = createContext<{ state: UpdateState; controller: UpdateController; content: ReturnType<typeof useContentUpdater> } | null>(null);
 
 export function DesktopUpdates({ children }: { children: React.ReactNode }) {
   const [controller] = useState(() => new UpdateController({
@@ -15,6 +16,7 @@ export function DesktopUpdates({ children }: { children: React.ReactNode }) {
     },
   }));
   const state = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot);
+  const content = useContentUpdater();
   const blocker = useBlocker(state.installing);
   useEffect(() => {
     if (blocker.state === "blocked") blocker.reset();
@@ -42,8 +44,10 @@ export function DesktopUpdates({ children }: { children: React.ReactNode }) {
     return () => { window.clearInterval(timer); };
   }, [controller, state.installing]);
 
-  return <UpdateContext.Provider value={{ state, controller }}>
+  return <UpdateContext.Provider value={{ state, controller, content }}>
     {children}
+    {(content.status?.state === "available" || content.status?.state === "initial") &&
+      <aside className="update-release content-update-notice" aria-live="polite"><Link to="/system/update">Update Available</Link></aside>}
     <UpdateDialog state={state} controller={controller} />
   </UpdateContext.Provider>;
 }

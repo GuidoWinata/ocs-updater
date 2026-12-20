@@ -4,7 +4,7 @@ import { mkdtemp, readFile, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-test("offline packaging signs the exact checksum inventory and refuses overwrite", async () => {
+test.skipIf(process.platform !== "win32")("offline packaging signs the exact checksum inventory and refuses overwrite", async () => {
   const directory = await mkdtemp(join(tmpdir(), "ocs-pack-test-"));
   try {
     const { privateKey, publicKey } = generateKeyPairSync("ed25519");

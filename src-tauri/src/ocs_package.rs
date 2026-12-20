@@ -217,35 +217,12 @@ fn current_arch() -> &'static str {
 }
 
 pub fn available_disk_space(path: &Path) -> u64 {
-    #[cfg(windows)]
-    {
-        use std::os::windows::ffi::OsStrExt;
-        use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
-
-        let target = if path.exists() {
-            path.to_path_buf()
-        } else {
-            path.parent().unwrap_or(Path::new(".")).to_path_buf()
-        };
-        let wide: Vec<u16> = target
-            .as_os_str()
-            .encode_wide()
-            .chain(std::iter::once(0))
-            .collect();
-        let mut free_bytes: u64 = 0;
-        let ok = unsafe {
-            GetDiskFreeSpaceExW(
-                wide.as_ptr(),
-                &mut free_bytes as *mut u64,
-                std::ptr::null_mut(),
-                std::ptr::null_mut(),
-            )
-        };
-        if ok != 0 {
-            return free_bytes;
-        }
-    }
-    0 // Fail closed when free space cannot be established.
+    let target = if path.exists() {
+        path
+    } else {
+        path.parent().unwrap_or(Path::new("."))
+    };
+    fs2::available_space(target).unwrap_or(0)
 }
 
 pub fn inspect_ocs_package(

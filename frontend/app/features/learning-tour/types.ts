@@ -1,0 +1,11 @@
+import type { ReleaseRef } from "../../../../shared/content-release";
+export type Grade = string;
+export type Student = { id: string; name: string; grade: Grade; active: boolean };
+export type MaterialKind = "Materi" | "Latihan" | "Misi portal";
+export type Material = { portalId?: number; contentRelease?: ReleaseRef; hasMaterialHtml?: boolean; hasQuizHtml?: boolean; summary?: string; id: string; title: string; subject: string; grade: Grade; topic: string; objective: string; practice: string; observation: string; kind: MaterialKind; chapter: number | null; indicator: string; alsoPAUD: boolean; duration?: number };
+export type SessionKind = "Materi baru" | "Penguatan" | "Praktik";
+export type AgendaSession = { id: string; grade: Grade; week: number; day: number; slot: string; sortOrder?: number; time?: string; materialId: string; kind: SessionKind; observation: string; fallbackReason: string };
+export type AgendaDay = { grade: Grade; week: number; day: number; kind: string; activity: string; sessions: AgendaSession[] };
+export type ScheduleSlot = { code: string; name: string; start: string; end: string; paud: string; sd: string };
+export type LearningProfile = { mode: "group" } | { mode: "individual"; studentId: string };
+export type LearningProgress = { studentId: string; materialId: string; completed: boolean; updatedAt: string };

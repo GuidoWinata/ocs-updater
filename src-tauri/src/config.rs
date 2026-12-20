@@ -78,15 +78,22 @@ pub fn atomic_write_bytes(path: &std::path::Path, bytes: &[u8]) -> Result<(), St
     })
 }
 
-fn replace_file(source: &std::path::Path, target: &std::path::Path) -> std::io::Result<()> {
+pub(crate) fn replace_file(source: &std::path::Path, target: &std::path::Path) -> std::io::Result<()> {
     #[cfg(windows)]
     {
         use std::os::windows::ffi::OsStrExt;
         use windows_sys::Win32::Storage::FileSystem::{
             MoveFileExW, MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH,
         };
-        let source: Vec<u16> = source.as_os_str().encode_wide().chain(Some(0)).collect();
-        let target: Vec<u16> = target.as_os_str().encode_wide().chain(Some(0)).collect();
+        // Canonicalize the parent so Win32 gets an extended-length path without
+        // following the final entry being replaced.
+        let wide = |path: &std::path::Path| -> std::io::Result<Vec<u16>> {
+            let parent = path.parent().ok_or(std::io::ErrorKind::InvalidInput)?;
+            let name = path.file_name().ok_or(std::io::ErrorKind::InvalidInput)?;
+            Ok(parent.canonicalize()?.join(name).as_os_str().encode_wide().chain(Some(0)).collect())
+        };
+        let source = wide(source)?;
+        let target = wide(target)?;
         if unsafe {
             MoveFileExW(
                 source.as_ptr(),
